@@ -112,7 +112,7 @@ class MCTS:
         return max((self.max_mean_terminal(child, sum + cur.reward, cnt + 1) for child in self.children[cur]), key=lambda x: x[1])
 
     def _back_propagate(self, path: list[MCTSNode], reward=0.):
-        coeff = 1
+        coeff = 0
         for node in reversed(path):
             reward = reward * self.discount + node.reward
             coeff = coeff * self.discount + 1
