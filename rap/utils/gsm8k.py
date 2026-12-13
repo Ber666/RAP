@@ -1,6 +1,24 @@
 import json
 import re
 import os
+from decimal import Decimal, InvalidOperation
+
+
+def normalize_numeric_answer(value):
+    """Return an exact, finite numeric vote key, or None for invalid answers."""
+    try:
+        number = Decimal(value)
+    except InvalidOperation:
+        return None
+    if not number.is_finite():
+        return None
+    if number.is_zero():
+        return '0'
+    # normalize() can round to the current Decimal context precision.
+    result = format(number, 'f')
+    if '.' in result:
+        result = result.rstrip('0').rstrip('.')
+    return result
 
 
 def judge_answer_gsm8k(output, answer):
@@ -9,17 +27,10 @@ def judge_answer_gsm8k(output, answer):
         output = ''
     else:
         output = output[-1].replace(',', '').replace('$', '').replace(' ', '')
-    ret = output
-    if '=' in output:
-        output = output.split('=')[-1]
-    try:
-        output, answer = int(output), int(answer)
-    except ValueError:
-        try:
-            output, answer = float(output), float(answer)
-        except ValueError:
-            pass
-    return ret, output == answer
+    normalized_output = normalize_numeric_answer(output)
+    normalized_answer = normalize_numeric_answer(answer)
+    return (output if normalized_output is None else normalized_output,
+            normalized_output is not None and normalized_output == normalized_answer)
 
 
 def get_gsm8k_dataset(split):

@@ -9,6 +9,7 @@ from tqdm import tqdm, trange
 
 from .mcts import MCTS, MCTSNode
 from .models import QueryLM
+from .utils.gsm8k import normalize_numeric_answer
 
 
 def is_terminal_question(prompt, prompt_index):
@@ -199,6 +200,9 @@ def reasoning_mcts_search(question: str,
                 if match is None:
                     continue
                 sub_answer = match[1].replace(',', '').replace('$', '').replace(' ', '')
+                sub_answer = normalize_numeric_answer(sub_answer)
+                if sub_answer is None:
+                    continue
                 answer_dict[sub_answer].append(output)
                 answer_list.append(sub_answer)
             if len(answer_dict) == 0:
