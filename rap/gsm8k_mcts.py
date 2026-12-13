@@ -142,8 +142,12 @@ def reasoning_mcts_search(question: str,
                           r1_default,
                           eos_token_id,
                           speedup_confidence_batch_size=None):
+    if n_sample_confidence <= 0:
+        raise ValueError('n_sample_confidence must be positive')
     if speedup_confidence_batch_size is None:
         speedup_confidence_batch_size = n_sample_confidence
+    if speedup_confidence_batch_size <= 0:
+        raise ValueError('speedup_confidence_batch_size must be positive')
     overall_question = re.match('.*((Calculate|calculate|how|How|what|What|Find|find|True or false).*)$', question)[1]
     overall_question = overall_question[0].upper() + overall_question[1:]
     prompt_index = prompts['index']
@@ -189,10 +193,11 @@ def reasoning_mcts_search(question: str,
         answer_list = []
         sampled = 0
         while sampled < n_sample_confidence:
+            batch_size = min(speedup_confidence_batch_size, n_sample_confidence - sampled)
             world_output = world_model.query_LM(world_input, do_sample=True,
-                                                num_return_sequences=speedup_confidence_batch_size,
+                                                num_return_sequences=batch_size,
                                                 eos_token_id=eos_token_id, temperature=temperature)
-            sampled += speedup_confidence_batch_size
+            sampled += batch_size
             for output in world_output:
                 result = output.strip().split('\n')[-1]
                 match = re.match(r'.*The answer is .*?([ $.0-9,\-]+).*\.$', result)
@@ -210,7 +215,7 @@ def reasoning_mcts_search(question: str,
             if len(sorted_answer_dict) < 2:
                 break
             second_max_len = len(sorted_answer_dict[1][1])
-            if max_len >= len(answer_dict) / 2 and max_len > second_max_len:
+            if max_len >= len(answer_list) / 2 and max_len > second_max_len:
                 break
         if len(answer_dict) == 0:
             return -10, output, []
